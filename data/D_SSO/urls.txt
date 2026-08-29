@@ -1,2 +1,2 @@
 https://login.microsoftonline.com/
-https://login.live.com/
+https://gitlab.com/users/sign_in
