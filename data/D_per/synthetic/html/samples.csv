@@ -1,0 +1,13 @@
+original_html,perturbation_method,perturbed_html
+original/29bc25a76b0d.html,Comment_Junk,perturbed/comment_junk/29bc25a76b0d.html
+original/29bc25a76b0d.html,Entity_Encode,perturbed/entity_encode/29bc25a76b0d.html
+original/29bc25a76b0d.html,Script_B64,perturbed/script_b64/29bc25a76b0d.html
+original/29bc25a76b0d.html,Rename_Ids,perturbed/rename_ids/29bc25a76b0d.html
+original/29bc25a76b0d.html,Js_Render,perturbed/js_render/29bc25a76b0d.html
+original/29bc25a76b0d.html,Spa_Shell,perturbed/spa_shell/29bc25a76b0d.html
+original/fe15382dd197.html,Comment_Junk,perturbed/comment_junk/fe15382dd197.html
+original/fe15382dd197.html,Entity_Encode,perturbed/entity_encode/fe15382dd197.html
+original/fe15382dd197.html,Script_B64,perturbed/script_b64/fe15382dd197.html
+original/fe15382dd197.html,Rename_Ids,perturbed/rename_ids/fe15382dd197.html
+original/fe15382dd197.html,Js_Render,perturbed/js_render/fe15382dd197.html
+original/fe15382dd197.html,Spa_Shell,perturbed/spa_shell/fe15382dd197.html

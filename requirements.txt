@@ -1,0 +1,2 @@
+playwright>=1.45,<2
+tldextract>=5,<6

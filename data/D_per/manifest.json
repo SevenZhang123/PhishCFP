@@ -1,0 +1,113 @@
+{
+  "dataset": "D_per",
+  "methods": {
+    "brand_subdomain": {
+      "display_name": "Brand-Subdomain",
+      "family": "url",
+      "real": 195,
+      "synthetic": 500,
+      "total": 695
+    },
+    "comment_junk": {
+      "display_name": "Comment_Junk",
+      "family": "html",
+      "real": 109,
+      "synthetic": 500,
+      "total": 609
+    },
+    "decoy_captcha": {
+      "display_name": "Decoy_Captcha",
+      "family": "visual",
+      "real": 91,
+      "synthetic": 500,
+      "total": 591
+    },
+    "entity_encode": {
+      "display_name": "Entity_Encode",
+      "family": "html",
+      "real": 7,
+      "synthetic": 500,
+      "total": 507
+    },
+    "gaussian_noise": {
+      "display_name": "Gaussian_Noise",
+      "family": "visual",
+      "real": 9,
+      "synthetic": 500,
+      "total": 509
+    },
+    "homograph": {
+      "display_name": "Homograph",
+      "family": "url",
+      "real": 3,
+      "synthetic": 500,
+      "total": 503
+    },
+    "hue_shift": {
+      "display_name": "Hue_Shift",
+      "family": "visual",
+      "real": 77,
+      "synthetic": 500,
+      "total": 577
+    },
+    "js_render": {
+      "display_name": "Js_Render",
+      "family": "html",
+      "real": 67,
+      "synthetic": 500,
+      "total": 567
+    },
+    "low_occlude": {
+      "display_name": "Low-Occlude",
+      "family": "visual",
+      "real": 124,
+      "synthetic": 500,
+      "total": 624
+    },
+    "path_obfuscation": {
+      "display_name": "Path-Obfuscation",
+      "family": "url",
+      "real": 222,
+      "synthetic": 500,
+      "total": 722
+    },
+    "rename_ids": {
+      "display_name": "Rename_Ids",
+      "family": "html",
+      "real": 45,
+      "synthetic": 500,
+      "total": 545
+    },
+    "rescale": {
+      "display_name": "Rescale",
+      "family": "visual",
+      "real": 262,
+      "synthetic": 500,
+      "total": 762
+    },
+    "script_b64": {
+      "display_name": "Script_B64",
+      "family": "html",
+      "real": 476,
+      "synthetic": 500,
+      "total": 976
+    },
+    "spa_shell": {
+      "display_name": "Spa_Shell",
+      "family": "html",
+      "real": 71,
+      "synthetic": 500,
+      "total": 571
+    },
+    "trusted_url_parameters": {
+      "display_name": "Trusted URL Parameters (TUP)",
+      "family": "url",
+      "real": 5,
+      "synthetic": 500,
+      "total": 505
+    }
+  },
+  "real": 1763,
+  "synthetic": 7500,
+  "total": 9263
+}

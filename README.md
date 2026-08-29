@@ -1,38 +1,65 @@
 # PhishCFP
 
-PhishCFP is a phishing-website detector based on credential-flow provenance. It actively exposes credential fields with BAPE, injects type-valid Canary values, observes where those values are transmitted, and checks whether the destination is consistent with the page's claimed brand or page domain.
+PhishCFP is a phishing website detection framework based on credential-flow provenance. Unlike detection approaches that primarily rely on mutable surface features such as URLs, HTML structures, screenshots, or logos, PhishCFP analyzes where credentials collected by a webpage are transmitted and determines whether the destination is consistent with the identity claimed by the page.
 
-This release contains the PhishCFP implementation and the three datasets described in the paper. 
+PhishCFP consists of three main modules:
+
+1. **BAPE-Based Credential Input Component Detection** actively interacts with a webpage to expose hidden login interfaces and credential-input components.
+2. **High-Entropy Canary-Based Credential Tracking** generates format-valid synthetic credentials, injects them into the detected inputs, and tracks their plaintext or encoded representations in browser-context network traffic.
+3. **Dual-Branch Collaborative Consistency Verification** compares credential destinations with the recognized brand domain or the current page domain and produces the final `phish` or `benign` result.
+
+PhishCFP uses randomly generated Canary values and does not require real user credentials.
 
 ## Repository layout
 
 ```text
 PhishCFP/
-├── src/
-│   ├── cfp_crawl.py              # BAPE + Canary injection + request observation
-│   ├── registry.py               # brand/domain and delegated-IdP registry
-│   ├── registry2.py              # final consistency decision layer
-│   ├── classify_records.py       # JSONL inference entry point
-│   ├── brand_domains_140.json
-│   └── brand_alias_140.json
+├── code/
+│   ├── bape.py                         # BAPE credential-input detection
+│   ├── canary_tracking.py              # Canary generation and credential-flow tracking
+│   ├── consistency_verification.py     # Dual-branch consistency verification
+│   ├── PhishCFP.py                     # End-to-end detector and CLI entry point
+│   └── brand_domains_list.json         # Brand and official-domain knowledge base
 ├── data/
-│   ├── benchmark/
-│   ├── perturbation/
-│   └── sso/
-├── tools/
-│   ├── sanitize_release_data.py
-│   ├── sanitize_html_artifacts.py
-│   └── validate_release.py
-└── requirements.txt
+│   ├── D_bench/
+│   │   └── urls.csv                    # 6,838 phishing and 6,838 benign URLs
+│   ├── D_per/                          # 1,763 real-world samples and 7,500 synthetic samples
+│   │   ├── real/
+│   │   │   ├── url/
+│   │   │   ├── html/
+│   │   │   └── visual/
+│   │   ├── synthetic/
+│   │   │   ├── url/
+│   │   │   ├── html/
+│   │   │   └── visual/
+│   ├── D_SSO/
+│   │   └── urls.txt                    # 200 benign SSO URLs
+│   ├── README.md
+│   └── manifest.json
+├── tools/                              # Dataset organization and sanitization utilities
+├── requirements.txt
+└── README.md
 ```
+
+The released datasets contain:
+
+- `D_bench`: 6,838 phishing and 6,838 benign websites, for a total of 13,676 samples.
+- `D_per`: 1,763 real and 7,500 synthetic perturbed phishing samples, for a total of 9,263 samples.
+- `D_SSO`: 200 benign SSO websites.
+
+In `D_per`, samples are grouped by source (`real` or `synthetic`) and perturbation dimension (`url`, `html`, or `visual`). Relative artifact paths in each `samples.csv` file are resolved from the directory containing that CSV file.
 
 ## Requirements
 
-- Python 3.12 is recommended.
-- Chromium installed through Playwright.
-- Linux is recommended for large-scale crawling (Ubuntu 22.04 and later).
+The recommended environment is:
 
-Create an environment and install dependencies:
+- Python 3.11 or 3.12;
+- Playwright 1.45 or later, but earlier than 2.0;
+- tldextract 5.x;
+- Playwright Chromium;
+- Linux for large-scale experiments, or Windows/macOS for local execution.
+
+Create a virtual environment and install the required packages:
 
 ```bash
 python3.12 -m venv .venv
@@ -42,7 +69,7 @@ python -m pip install -r requirements.txt
 python -m playwright install chromium
 ```
 
-PowerShell activation on Windows:
+On Windows PowerShell:
 
 ```powershell
 py -3.12 -m venv .venv
@@ -52,94 +79,58 @@ python -m pip install -r requirements.txt
 python -m playwright install chromium
 ```
 
-## Run PhishCFP on URLs
+Network access is required when detecting live websites. Because PhishCFP interacts with untrusted webpages, it should be executed in an isolated virtual machine or container without personal cookies, saved passwords, browser extensions, or access to sensitive internal networks.
 
-Place one URL per line in `urls.txt`, then run:
+## Running PhishCFP
+
+### Detection workflow
+
+For each input URL, PhishCFP performs the following steps:
+
+1. **Initialize the browser context.** PhishCFP creates a fresh isolated Chromium context and starts monitoring context-wide requests and redirects before navigating to the target URL.
+2. **Expose credential inputs.** BAPE constructs semantic observations of the page and iteratively selects and executes interaction actions to reveal credential-input components. The default maximum interaction budget is `T_max = 7`.
+3. **Generate and inject Canary values.** If credential inputs are detected, PhishCFP generates high-entropy, format-valid synthetic values and fills the corresponding fields.
+4. **Track credential flows.** PhishCFP submits the inputs and searches outbound requests for plaintext and supported encoded representations of the Canary values.
+5. **Verify destination consistency.** The verifier extracts brand evidence from the page and compares the credential destination with the official brand domain or the page domain.
+6. **Return the result.** PhishCFP outputs a JSON record containing the BAPE trajectory, detected credential fields, credential-flow evidence, consistency-verification result, final prediction, errors, and execution time.
+
+### Detecting a single URL
+
+Run the following command from the repository root:
 
 ```bash
-python src/cfp_crawl.py \
-  --urls urls.txt \
-  --out outputs/crawl.jsonl \
+python code/PhishCFP.py \
+  --url https://example.com \
+  --out results/single_url.jsonl \
   --headless \
-  --mode bape \
-  --action-budget 7 \
-  --max-rounds 6
+  --action-budget 7
 ```
 
-The crawler creates a fresh Playwright BrowserContext for each URL, detects visible credential fields in every frame, fills type-valid Canary values, advances forms under a bounded rule policy, and searches captured request URLs, bodies, and headers for encoded Canary variants.
+### Detecting multiple URLs
 
-Apply the dual-branch PhishCFP decision layer:
+Prepare a UTF-8 text file containing one URL per line. Empty lines and lines beginning with `#` are ignored.
 
 ```bash
-python src/classify_records.py \
-  --input outputs/crawl.jsonl \
-  --output outputs/predictions.jsonl \
-  --brand-vs-page
+python code/PhishCFP.py \
+  --urls input_urls.txt \
+  --out results/batch_results.jsonl \
+  --headless \
+  --concurrency 2 \
+  --action-budget 7
 ```
 
-Each prediction is one of `phish` or `benign`.
+### Command-line options
 
-## Reproduce inference from the released records
+- `--url`: detects one URL.
+- `--urls`: reads target URLs from a UTF-8 text file.
+- `--out`: specifies the required JSONL output path.
+- `--concurrency`: sets the maximum number of concurrently processed URLs; the default is `2`.
+- `--action-budget`: sets the BAPE interaction budget; the paper default is `7`.
+- `--navigation-timeout`: sets the navigation timeout in seconds; the default is `22`.
+- `--page-budget`: sets the end-to-end time budget per URL in seconds; the default is `80`.
+- `--limit`: processes only the first specified number of input URLs.
+- `--headless` / `--no-headless`: runs Chromium without or with a visible browser window.
 
-The sanitized Benchmark records can be classified without revisiting live websites:
+The file specified by `--out` uses JSON Lines format and contains one detection result per input URL. PhishCFP also creates `<output-file>.summary.json`, which records the number of processed URLs and the counts of `phish`, `benign`, and `error` results. The output directory is created automatically when it does not already exist.
 
-```bash
-python src/classify_records.py \
-  --input data/benchmark/phish_records.jsonl \
-  --output outputs/benchmark_phish_predictions.jsonl \
-  --brand-vs-page
-
-python src/classify_records.py \
-  --input data/benchmark/benign_records.jsonl \
-  --output outputs/benchmark_benign_predictions.jsonl \
-  --brand-vs-page
-```
-
-For the SSO snapshot:
-
-```bash
-python src/classify_records.py \
-  --input data/sso/records.jsonl \
-  --output outputs/sso_predictions.jsonl \
-  --brand-vs-page
-```
-
-Live-site results may differ because phishing URLs expire and legitimate login services change routing, DOM structure, bot defenses, and SSO providers over time.
-
-## Dataset versions
-
-The datasets include:
-
-- Benchmark Dataset: 6,838 phishing + 6,838 benign websites.
-- Perturbation Dataset: 9,775 samples across URL, visual, and HTML perturbations.
-- SSO Dataset: 200 benign SSO websites.
-
-The surviving local files are a later working snapshot and have different counts. This package retains the complete available snapshot and records the discrepancy in `data/manifest.json` and the dataset-specific README files. It does not manufacture a paper-sized subset whose identity cannot be verified.
-
-Validate the release structure and JSONL files with:
-
-```bash
-python tools/validate_release.py
-```
-
-`CHECKSUMS.sha256` contains SHA-256 hashes for every released file except the checksum file itself. Verify it after transfer with `sha256sum -c CHECKSUMS.sha256` on Linux, or an equivalent SHA-256 utility.
-
-## BAPE modes
-
-- `bape`: deterministic rule-based bounded interaction; this is the default release mode.
-- `bape-llm`: optional candidate-button ranking through an OpenAI-compatible endpoint. It is not required for the released core results. Configure it with `CFP_LLM_BASE`, `CFP_LLM_KEY`, and `CFP_LLM_MODEL` if needed.
-- `fixed`: fixed-interaction baseline retained only as a compatibility mode inside the crawler.
-
-## Security and ethics
-
-Only analyze URLs that you are authorized to access. Run the crawler as an unprivileged user inside an isolated disposable VM or container. Do not use a browser profile containing personal cookies, credentials, payment data, wallet extensions, or saved passwords. Never replace Canary values with real credentials.
-
-Dataset HTML files and URLs are untrusted. Some sites may still be active, and static HTML may contain scripts or credential-collection endpoints. Do not double-click or browse these artifacts in a normal desktop browser. Network egress controls and a disposable research environment are strongly recommended.
-
-## Publishing large data
-
-The perturbation screenshots and HTML artifacts are too large for ordinary Git objects. The included `.gitattributes` marks them for Git LFS. Alternatively, publish `data/` as a versioned release archive or through an institutional data repository and keep the same directory layout.
-
-## License
-
-No license has been selected in this local package. Add an explicit software and dataset license before public distribution; without a license, third parties do not automatically receive reuse rights.
+Live-site results may vary because phishing websites expire and legitimate websites may change their DOM, routing logic, bot defenses, and SSO providers. Only analyze websites that you are authorized to access.
