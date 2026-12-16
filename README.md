@@ -8,7 +8,7 @@ PhishCFP consists of three main modules:
 2. **High-Entropy Canary-Based Credential Tracking** generates format-valid synthetic credentials, injects them into the detected inputs, and tracks their plaintext or encoded representations in browser-context network traffic.
 3. **Dual-Branch Collaborative Consistency Verification** compares credential destinations with the recognized brand domain or the current page domain and produces the final `phish` or `benign` result.
 
-PhishCFP uses randomly generated Canary values and does not require real user credentials.
+**PhishCFP uses randomly generated Canary values and does not require real user credentials.**
 
 ## Repository layout
 
@@ -33,8 +33,8 @@ PhishCFP/
 │   └── brand_domains_list.json         # Brand and official-domain knowledge base
 ├── data/                               # Lightweight sample subset (see data/README.md for full datasets)
 │   ├── D_bench/
-│   │   └── urls.csv                    # Sample subset of D_bench (full set: 13,579 phishing + 13,579 benign)
-│   ├── D_per/                          # Sample subset of D_per (full set: 1,763 real + 7,500 synthetic)
+│   │   └── urls.csv                    # Sample subset of D_bench
+│   ├── D_per/                          # Sample subset of D_per
 │   │   ├── real/
 │   │   │   ├── url/
 │   │   │   ├── html/
@@ -44,7 +44,7 @@ PhishCFP/
 │   │   │   ├── html/
 │   │   │   └── visual/
 │   ├── D_SSO/
-│   │   └── urls.txt                    # Sample subset of D_SSO (full set: 200 benign SSO URLs)
+│   │   └── urls.txt                    # Sample subset of D_SSO
 │   ├── README.md
 │   └── manifest.json
 ├── tools/                              # Dataset preprocessing, sanitization, and audit utilities
@@ -54,12 +54,6 @@ PhishCFP/
 ├── requirements.txt
 └── README.md
 ```
-
-The full released datasets (hosted via the anonymized Google Drive link in `data/README.md`) contain:
-
-- `D_bench`: 13,579 phishing and 13,579 benign websites (27,158 samples in total), split chronologically into `D_train` (6,741 phishing and 6,741 benign; 13,482 samples) and `D_test` (6,838 phishing and 6,838 benign; 13,676 samples).
-- `D_per`: 1,763 real and 7,500 synthetic perturbed phishing samples, for a total of 9,263 samples across URL obfuscation, HTML obfuscation, and visual perturbations.
-- `D_SSO`: 200 benign SSO websites.
 
 To keep this repository lightweight, the `data/` directory includes only a small sample subset for code inspection and local testing; download the full archive from https://drive.google.com/drive/folders/1iEtwVutfGdMfYebssp8agWqZ0GifdH26?usp=drive_link. In `D_per`, samples are grouped by source (`real` or `synthetic`) and perturbation dimension (`url`, `html`, or `visual`). Relative artifact paths in each `samples.csv` file are resolved from the directory containing that CSV file.
 
@@ -166,23 +160,6 @@ PYTHONPATH=code python -m secd.cli https://example.com \
   --output artifacts/runs
 ```
 
-### Dataset sanitization and privacy auditing
-
-The `tools/` directory provides utilities for preparing and verifying privacy-reduced dataset releases:
-
-- **Sanitize detection records, CSV manifests, or URL lists** (strips query parameters, fragments, userinfo, Canary values, endpoint paths, and local paths):
-  ```bash
-  python tools/sanitize_release_data.py jsonl results/raw.jsonl results/sanitized.jsonl
-  python tools/sanitize_release_data.py csv raw_urls.csv sanitized_urls.csv
-  python tools/sanitize_release_data.py urls raw_urls.txt sanitized_urls.txt
-  ```
-- **Redact credential-collector tokens from archived HTML artifacts** (scans both plaintext HTML and base64-encoded `atob(...)` payloads):
-  ```bash
-  python tools/sanitize_html_artifacts.py data/D_per
-  ```
-- **Run a privacy audit over released metadata and HTML files**:
-  ```bash
-  python tools/audit_release_data.py data
-  ```
-
-Live-site results may vary because phishing websites expire and legitimate websites may change their DOM, routing logic, bot defenses, and SSO providers. Only analyze websites that you are authorized to access.
+> [!NOTICE]
+> Live-site results may vary because phishing websites expire and legitimate websites may change their DOM, routing logic, bot defenses, and SSO providers. 
+> Only analyze websites that you are authorized to access.
