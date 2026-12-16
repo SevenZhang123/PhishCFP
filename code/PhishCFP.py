@@ -57,7 +57,7 @@ class PhishCFPConfig:
     action_budget: int | None = None
     navigation_timeout_ms: int = 30_000
     page_budget_seconds: int = 120
-    settle_ms: int = 700
+    settle_ms: int = 1_500
     tracking_settle_ms: int = 2_000
     ignore_https_errors: bool = True
     model_name: str | None = None
@@ -409,7 +409,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--navigation-timeout", type=int, default=30, help="seconds")
     parser.add_argument("--page-budget", type=int, default=120, help="end-to-end seconds per URL")
-    parser.add_argument("--settle-ms", type=int, default=700)
+    parser.add_argument("--settle-ms", type=int, default=1_500)
     parser.add_argument("--tracking-settle-ms", type=int, default=2_000)
     parser.add_argument("--limit", type=int, default=0)
     return parser

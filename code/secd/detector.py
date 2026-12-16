@@ -136,6 +136,7 @@ class SECDDetector:
         visits = Counter({state.state_hash: 1})
         no_progress = 0
         backtracks = 0
+        consecutive_planning_errors = 0
         blocked_targets = defaultdict(set)
         backtracked_states = set()
         just_backtracked = False
@@ -184,10 +185,12 @@ class SECDDetector:
                         finish_only=finish_only,
                     )
             except PlanningOutputExhausted:
-                if finish_only:
+                consecutive_planning_errors += 1
+                if finish_only or consecutive_planning_errors >= 2:
                     break
                 critique = "Previous output could not be validated. Choose an action using current observation IDs."
                 continue
+            consecutive_planning_errors = 0
             before = state
             if action.action_type == "finish":
                 predicted = await resolve_ids(page, action.extracted_ids)
