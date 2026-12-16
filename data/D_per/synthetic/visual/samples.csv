@@ -2,10 +2,10 @@ original_visual,perturbation_method,perturbed_visual
 original/m0001.png,Decoy_Captcha,perturbed/decoy_captcha/m0001.png
 original/m0001.png,Gaussian_Noise,perturbed/gaussian_noise/m0001.png
 original/m0001.png,Hue_Shift,perturbed/hue_shift/m0001.png
-original/m0001.png,Low-Occlude,perturbed/low_occlude/m0001.png
+original/m0001.png,Logo_Occlude,perturbed/logo_occlude/m0001.png
 original/m0001.png,Rescale,perturbed/rescale/m0001.png
 original/m0002.png,Decoy_Captcha,perturbed/decoy_captcha/m0002.png
 original/m0002.png,Gaussian_Noise,perturbed/gaussian_noise/m0002.png
 original/m0002.png,Hue_Shift,perturbed/hue_shift/m0002.png
-original/m0002.png,Low-Occlude,perturbed/low_occlude/m0002.png
+original/m0002.png,Logo_Occlude,perturbed/logo_occlude/m0002.png
 original/m0002.png,Rescale,perturbed/rescale/m0002.png

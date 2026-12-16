@@ -16,7 +16,9 @@ SECRET_PATTERNS = [
     re.compile(r"AKIA[0-9A-Z]{16}"),
     re.compile(r"AIza[0-9A-Za-z_-]{30,}"),
 ]
-CANARY = re.compile(r"cfp\.[a-z0-9]{6,}@example\.com", re.I)
+CANARY = re.compile(
+    r"\b(?:cfp\.[a-z0-9]{6,}|[a-z0-9]{8,}|secd-test)@example\.com\b", re.I
+)
 ATOB = re.compile(r"atob\((['\"])([A-Za-z0-9+/=]{40,})\1\)")
 
 

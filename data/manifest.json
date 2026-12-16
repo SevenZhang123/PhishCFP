@@ -6,9 +6,21 @@
       "total": 200
     },
     "D_bench": {
-      "benign": 6838,
-      "phish": 6838,
-      "total": 13676
+      "benign": 13579,
+      "phish": 13579,
+      "total": 27158,
+      "splits": {
+        "D_train": {
+          "benign": 6741,
+          "phish": 6741,
+          "total": 13482
+        },
+        "D_test": {
+          "benign": 6838,
+          "phish": 6838,
+          "total": 13676
+        }
+      }
     },
     "D_per": {
       "real": 1763,
@@ -16,5 +28,5 @@
       "total": 9263
     }
   },
-  "release": "PhishCFP compact public datasets"
+  "release": "PhishCFP public datasets"
 }

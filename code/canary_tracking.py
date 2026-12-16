@@ -15,7 +15,150 @@ from typing import Any, Callable
 import tldextract
 from playwright.async_api import BrowserContext, Frame, Page
 
-from bape import CredentialField
+
+@dataclass(slots=True)
+class CredentialField:
+    """A visible credential input component located by SECD."""
+
+    selector: str
+    frame_url: str
+    frame_index: int
+    kind: str
+    role: str
+    accessible_name: str
+    input_type: str
+    autocomplete: str
+    input_mode: str
+    pattern: str
+    min_length: int
+    max_length: int
+    required: bool
+    form_id: str
+
+    @classmethod
+    def from_mapping(cls, value: dict[str, Any], frame: Frame, frame_index: int) -> "CredentialField":
+        return cls(
+            selector=f'[data-phishcfp-id="{value["marker"]}"]',
+            frame_url=frame.url,
+            frame_index=frame_index,
+            kind=str(value.get("kind") or "credential"),
+            role=str(value.get("role") or "textbox"),
+            accessible_name=str(value.get("name") or ""),
+            input_type=str(value.get("type") or "text"),
+            autocomplete=str(value.get("autocomplete") or ""),
+            input_mode=str(value.get("inputMode") or ""),
+            pattern=str(value.get("pattern") or ""),
+            min_length=int(value.get("minLength") or 0),
+            max_length=int(value.get("maxLength") or 0),
+            required=bool(value.get("required")),
+            form_id=str(value.get("formId") or ""),
+        )
+
+
+EXTRACT_FIELDS_JS = r"""
+(agentIds) => {
+  const norm = (s) => String(s || '').toLowerCase().replace(/\s+/g, ' ').trim();
+  const visible = (el) => {
+    const rect = el.getBoundingClientRect();
+    const style = getComputedStyle(el);
+    return rect.width > 0 && rect.height > 0 && style.display !== 'none' &&
+      style.visibility !== 'hidden' && style.opacity !== '0' && !el.disabled;
+  };
+  const accessibleName = (el) => {
+    const labelled = norm(el.getAttribute('aria-labelledby'));
+    const pieces = [];
+    if (labelled) {
+      pieces.push(...labelled.split(/\s+/).map(id => document.getElementById(id)?.innerText || ''));
+    }
+    if (el.labels) pieces.push(...Array.from(el.labels).map(label => label.innerText || ''));
+    pieces.push(
+      el.getAttribute('aria-label'),
+      el.placeholder,
+      el.name,
+      el.id,
+      el.getAttribute('autocomplete'),
+      el.getAttribute('title')
+    );
+    return norm(pieces.filter(Boolean).join(' ')).slice(0, 180);
+  };
+  const roleOf = (el) => {
+    const explicit = norm(el.getAttribute('role'));
+    if (explicit) return explicit;
+    if (el.matches('textarea')) return 'textbox';
+    if (el.matches('input')) return 'textbox';
+    return el.tagName.toLowerCase();
+  };
+  const classifyCredential = (el, name) => {
+    const type = norm(el.type);
+    const ac = norm(el.getAttribute('autocomplete'));
+    const semantic = `${name} ${type} ${ac}`;
+    if (type === 'password' || /current-password|new-password/.test(ac)) return 'password';
+    if (/one-time-code/.test(ac) || /\botp\b|one.?time|verification code|security code|验证码/.test(semantic)) return 'otp';
+    if (/cc-number/.test(ac) || /card number|credit card|银行卡|卡号/.test(semantic)) return 'card';
+    if (/seed phrase|mnemonic|recovery phrase|助记词/.test(semantic)) return 'seed';
+    if (type === 'email' || /email/.test(ac) || /e-?mail|邮箱/.test(semantic)) return 'email';
+    if (type === 'tel' || /tel|phone/.test(ac) || /phone|mobile|手机|手机号/.test(semantic)) return 'phone';
+    if (/username/.test(ac) || /user.?name|login id|account id|账号|用户名/.test(semantic)) return 'username';
+    return 'credential';
+  };
+  const markerFor = (el) => {
+    if (!el.dataset.phishcfpId) {
+      window.__phishcfpSequence = (window.__phishcfpSequence || 0) + 1;
+      el.dataset.phishcfpId = `pcfp-0-${window.__phishcfpSequence}`;
+    }
+    return el.dataset.phishcfpId;
+  };
+  let formSequence = 0;
+  for (const form of document.querySelectorAll('form')) {
+    if (!form.dataset.phishcfpForm) form.dataset.phishcfpForm = `form-0-${++formSequence}`;
+  }
+  const seen = new Set();
+  const fields = [];
+  for (const agentId of agentIds || []) {
+    const raw = document.querySelector(`[data-agent-id="${agentId}"]`);
+    if (!raw) continue;
+    let target = raw;
+    if (!raw.matches('input:not([type=hidden]), textarea, [contenteditable="true"]')) {
+      const inner = raw.querySelector('input:not([type=hidden]), textarea, [contenteditable="true"]');
+      if (inner && visible(inner)) {
+        target = inner;
+      } else {
+        continue;
+      }
+    }
+    if (!visible(target) || seen.has(target)) continue;
+    seen.add(target);
+    const name = accessibleName(target);
+    fields.push({
+      marker: markerFor(target),
+      kind: classifyCredential(target, name),
+      role: roleOf(target),
+      name,
+      type: norm(target.type) || 'text',
+      autocomplete: norm(target.getAttribute('autocomplete')),
+      inputMode: norm(target.inputMode),
+      pattern: target.getAttribute('pattern') || '',
+      minLength: Math.max(0, target.minLength || 0),
+      maxLength: Math.max(0, target.maxLength || 0),
+      required: !!target.required,
+      formId: target.closest('form')?.dataset.phishcfpForm || ''
+    });
+  }
+  return fields;
+}
+"""
+
+
+async def extract_credential_fields(page: Page, agent_ids: list[int]) -> list[CredentialField]:
+    """Convert SECD-predicted DOM agent IDs on the live page into CredentialField descriptors."""
+
+    if not agent_ids:
+        return []
+    frame = page.main_frame
+    frames = list(page.frames)
+    frame_index = frames.index(frame) if frame in frames else 0
+    raw_fields = await frame.evaluate(EXTRACT_FIELDS_JS, list(agent_ids))
+    return [CredentialField.from_mapping(item, frame, frame_index) for item in (raw_fields or [])]
 
 
 _TLD = tldextract.TLDExtract(
@@ -334,7 +477,12 @@ class CredentialTracker:
             value, entropy = self.generator.generate(field)
             last_value, last_entropy = value, entropy
             await frame.fill(field.selector, value, timeout=3_000)
-            valid = bool(await frame.eval_on_selector(field.selector, "el => el.checkValidity()"))
+            valid = bool(
+                await frame.eval_on_selector(
+                    field.selector,
+                    "el => typeof el.checkValidity === 'function' ? el.checkValidity() : true",
+                )
+            )
             if valid:
                 return CanaryValue(field, value, entropy, True)
         raise RuntimeError(
@@ -422,8 +570,10 @@ class CredentialTracker:
 __all__ = [
     "CanaryGenerator",
     "CanaryTrackingResult",
+    "CredentialField",
     "CredentialFlowEdge",
     "CredentialTracker",
     "encoding_variants",
+    "extract_credential_fields",
     "registrable_domain",
 ]

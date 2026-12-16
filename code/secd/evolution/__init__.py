@@ -1,0 +1,1 @@
+"""SECD method implementation."""

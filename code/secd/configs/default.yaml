@@ -1,0 +1,39 @@
+# Relative runtime paths are resolved from the current working directory.
+
+browser:
+  headless: true
+  timeout: 10000                  # Element-action timeout in milliseconds.
+  navigation_timeout: 30000       # Navigation timeout in milliseconds.
+  wait_until: "domcontentloaded"
+  viewport:
+    width: 1366
+    height: 900
+  device_scale_factor: 1.0
+
+llm:
+  model_name: "GPT-6.1-Sol"
+  temperature: 0.2
+  max_tokens: 2048
+  timeout_seconds: 60
+  max_retries: 2
+  api_key_env: "OPENAI_API_KEY"
+
+agent:
+  max_steps_per_task: 20           # Count browser dispatches, including failed attempts.
+  backtrack_limit: 3
+  max_consecutive_no_progress: 2
+
+evolution:
+  enabled: true
+  rag_top_k: 1
+  similarity_threshold: 0.74
+  distance_metric: "cosine"
+  memory_db_path: "artifacts/memory"
+  collection_name: "secd_ui_patterns"
+  skill_library_path: "artifacts/skills"
+  min_skill_support: 2
+  max_macro_length: 5
+  validate_before_publish: true
+  selective_gating: true
+  require_entry_structure: true
+  initial_only_references: false

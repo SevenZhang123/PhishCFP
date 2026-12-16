@@ -10,7 +10,8 @@ from urllib.parse import urlsplit, urlunsplit
 
 
 CANARY_PATTERNS = [
-    re.compile(r"cfp\.[a-z0-9]{6,}@example\.com", re.IGNORECASE),
+    re.compile(r"\b(?:cfp\.[a-z0-9]{6,}|[a-z0-9]{8,}|secd-test)@example\.com\b", re.IGNORECASE),
+    re.compile(r"\b[a-z0-9]{1,}@x\.co\b", re.IGNORECASE),
     re.compile(r"\bcfp[a-z0-9]{6,}user\b", re.IGNORECASE),
     re.compile(r"\bCfp[a-z0-9]{6,}Aa9z\b"),
     re.compile(r"\bcfpcanary(?:\s+[a-z0-9]{4}){1,11}\b", re.IGNORECASE),
@@ -66,31 +67,67 @@ def clean_endpoint(value):
         return "<redacted-endpoint>"
 
 
+def _sanitize_sensitive_inputs(items):
+    sanitized = []
+    for item in items or []:
+        copy = dict(item)
+        if "canary" in copy:
+            copy["canary"] = "<redacted-canary>"
+        if "frame_url" in copy:
+            copy["frame_url"] = clean_target_url(copy["frame_url"])
+        sanitized.append(copy)
+    return sanitized
+
+
+def _sanitize_edges(items):
+    sanitized = []
+    for item in items or []:
+        copy = dict(item)
+        for key in ("dest", "destination_url"):
+            if key in copy:
+                copy[key] = clean_endpoint(copy[key])
+        sanitized.append(copy)
+    return sanitized
+
+
+def _sanitize_redirects(items):
+    sanitized = []
+    for item in items or []:
+        copy = dict(item)
+        for key in ("from", "to", "source", "destination"):
+            if key in copy:
+                copy[key] = clean_endpoint(copy[key])
+        sanitized.append(copy)
+    return sanitized
+
+
 def sanitize_record(record):
     result = dict(record)
     result.pop("rendered_text", None)
 
-    for key in ("url", "final_url", "mother_url"):
+    for key in ("url", "final_url", "credential_page_url", "mother_url"):
         if key in result:
             result[key] = clean_target_url(result[key])
 
-    sensitive = []
-    for item in result.get("sensitive_inputs") or []:
-        copy = dict(item)
-        if "canary" in copy:
-            copy["canary"] = "<redacted-canary>"
-        sensitive.append(copy)
     if "sensitive_inputs" in result:
-        result["sensitive_inputs"] = sensitive
+        result["sensitive_inputs"] = _sanitize_sensitive_inputs(result.get("sensitive_inputs"))
 
-    edges = []
-    for item in result.get("credential_flow_edges") or []:
-        copy = dict(item)
-        if "dest" in copy:
-            copy["dest"] = clean_endpoint(copy["dest"])
-        edges.append(copy)
     if "credential_flow_edges" in result:
-        result["credential_flow_edges"] = edges
+        result["credential_flow_edges"] = _sanitize_edges(result.get("credential_flow_edges"))
+
+    if "tracking" in result and isinstance(result["tracking"], dict):
+        tracking = dict(result["tracking"])
+        if "sensitive_inputs" in tracking:
+            tracking["sensitive_inputs"] = _sanitize_sensitive_inputs(
+                tracking.get("sensitive_inputs")
+            )
+        if "credential_flow_edges" in tracking:
+            tracking["credential_flow_edges"] = _sanitize_edges(
+                tracking.get("credential_flow_edges")
+            )
+        if "redirects" in tracking:
+            tracking["redirects"] = _sanitize_redirects(tracking.get("redirects"))
+        result["tracking"] = tracking
 
     actions = []
     for item in result.get("form_actions") or []:
@@ -101,15 +138,26 @@ def sanitize_record(record):
     if "form_actions" in result:
         result["form_actions"] = actions
 
-    redirects = []
-    for item in result.get("redirects") or []:
-        copy = dict(item)
-        for key in ("from", "to"):
-            if key in copy:
-                copy[key] = clean_endpoint(copy[key])
-        redirects.append(copy)
     if "redirects" in result:
-        result["redirects"] = redirects
+        result["redirects"] = _sanitize_redirects(result.get("redirects"))
+
+    if "secd" in result and isinstance(result["secd"], dict):
+        secd = dict(result["secd"])
+        trajectory = []
+        for step in secd.get("trajectory") or []:
+            step_copy = dict(step)
+            for state_key in ("from_state", "to_state"):
+                if isinstance(step_copy.get(state_key), dict):
+                    state_copy = dict(step_copy[state_key])
+                    if "url" in state_copy:
+                        state_copy["url"] = clean_target_url(state_copy["url"])
+                    if state_copy.get("screenshot_path"):
+                        state_copy["screenshot_path"] = "<redacted-path>"
+                    step_copy[state_key] = state_copy
+            trajectory.append(step_copy)
+        if "trajectory" in secd:
+            secd["trajectory"] = trajectory
+        result["secd"] = secd
 
     if result.get("errors"):
         result["errors"] = [str(error).split(":", 1)[0] for error in result["errors"]]

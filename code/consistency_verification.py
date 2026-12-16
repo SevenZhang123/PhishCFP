@@ -270,7 +270,11 @@ def classify_record(record: dict[str, Any]) -> ConsistencyDecision:
     destinations = (
         consistency.get("credential_destinations")
         or record.get("credential_destinations")
-        or [item.get("dest_etld1") for item in record.get("credential_flow_edges") or []]
+        or [
+            edge_domain
+            for item in (record.get("credential_flow_edges") or [])
+            if (edge_domain := item.get("destination_domain") or item.get("dest_etld1"))
+        ]
     )
     candidates = consistency.get("claimed_brands") or record.get("claimed_brand_candidates") or []
     title = str(record.get("title") or "")
