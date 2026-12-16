@@ -162,4 +162,5 @@ PYTHONPATH=code python -m secd.cli https://example.com \
 
 > [!NOTE]
 > Live-site results may vary because phishing websites expire and legitimate websites may change their DOM, routing logic, bot defenses, and SSO providers. 
+
 > Only analyze websites that you are authorized to access.
